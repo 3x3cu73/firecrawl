@@ -2,6 +2,7 @@
 /node_modules/
 /dist/
 .env
+*.rdb
 *.csv
 dump.rdb
 /mongo-data
