@@ -44,6 +44,15 @@ import {
   isX402Enabled,
 } from "../lib/x402";
 
+import {
+  getTemplatesController,
+  createTemplateController,
+  updateTemplateController,
+  deleteTemplateController,
+} from "../controllers/v1/templates";
+
+import { getJobsHistoryController, getJobDataController, getDashboardStatsController } from "../controllers/v1/jobs-history";
+
 expressWs(express());
 
 export const v1Router = express.Router();
@@ -214,6 +223,23 @@ v1Router.get(
 
 v1Router.ws("/crawl/:jobId", crawlStatusWSController);
 
+import { jobsRetryController } from "../controllers/v1/jobs-retry";
+
+v1Router.post(
+  "/jobs/:jobId/retry",
+  authMiddleware(RateLimiterMode.Scrape),
+  checkCreditsMiddleware(1),
+  wrap(jobsRetryController),
+);
+
+import { jobsRecrawlController } from "../controllers/v1/jobs-recrawl";
+
+v1Router.post(
+  "/jobs/:jobId/recrawl",
+  authMiddleware(RateLimiterMode.Crawl),
+  wrap(jobsRecrawlController),
+);
+
 v1Router.post(
   "/extract",
   authMiddleware(RateLimiterMode.Extract),
@@ -280,6 +306,17 @@ v1Router.delete(
 // Health/Probe routes
 // v1Router.get("/health/liveness", livenessController);
 // v1Router.get("/health/readiness", readinessController);
+
+// Templates UI Routes (No auth required for demo/management UI)
+v1Router.get("/templates", wrap(getTemplatesController));
+v1Router.post("/templates", wrap(createTemplateController));
+v1Router.put("/templates/:id", wrap(updateTemplateController));
+v1Router.delete("/templates/:id", wrap(deleteTemplateController));
+
+// Data management UI Routes (History)
+v1Router.get("/jobs/history", wrap(getJobsHistoryController));
+v1Router.get("/jobs/stats", wrap(getDashboardStatsController));
+v1Router.get("/jobs/:id/data", wrap(getJobDataController));
 
 v1Router.get(
   "/team/credit-usage",

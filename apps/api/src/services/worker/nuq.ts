@@ -9,7 +9,7 @@ import { config } from "../../config";
 
 // === Basics
 
-const nuqPool = new Pool({
+export const nuqPool = new Pool({
   connectionString: config.NUQ_DATABASE_URL, // may be a pgbouncer transaction pooler URL
   application_name: "nuq",
 });
@@ -62,28 +62,28 @@ function normalizeOwnerId(ownerId: string | undefined | null): string | null {
 
 // === Queue
 
-class NuQ<JobData = any, JobReturnValue = any> {
+export class NuQ<JobData = any, JobReturnValue = any> {
   private listenChannelId: string =
     config.NUQ_POD_NAME + "-" + crypto.randomUUID();
 
   constructor(
     public readonly queueName: string,
     public readonly options: NuQOptions,
-  ) {}
+  ) { }
 
   // === Listener
 
   private listener:
     | {
-        type: "postgres";
-        client: Client;
-      }
+      type: "postgres";
+      client: Client;
+    }
     | {
-        type: "rabbitmq";
-        connection: amqp.ChannelModel;
-        channel: amqp.Channel;
-        queue: string;
-      }
+      type: "rabbitmq";
+      connection: amqp.ChannelModel;
+      channel: amqp.Channel;
+      queue: string;
+    }
     | null = null;
   private listens: {
     [key: string]: ((status: "completed" | "failed") => void)[];
@@ -211,7 +211,7 @@ class NuQ<JobData = any, JobReturnValue = any> {
           if (this.listener && this.listener.type === "postgres") {
             const nl = this.listener;
             this.listener = null;
-            nl.client.end().catch(() => {});
+            nl.client.end().catch(() => { });
             if (reconnectTimeout) clearTimeout(reconnectTimeout);
             reconnectTimeout = setTimeout(
               (() => {
@@ -318,7 +318,7 @@ class NuQ<JobData = any, JobReturnValue = any> {
 
         channel.on("close", () => {
           logger.info("NuQ sender channel closed", { module: "nuq/rabbitmq" });
-          connection.close().catch(() => {});
+          connection.close().catch(() => { });
           this.sender = null;
         });
 
@@ -791,10 +791,10 @@ class NuQ<JobData = any, JobReturnValue = any> {
                 options.groupId ?? null,
                 ...(options.backlogged
                   ? [
-                      options.backloggedTimesOutAt
-                        ? options.backloggedTimesOutAt.toISOString()
-                        : null,
-                    ]
+                    options.backloggedTimesOutAt
+                      ? options.backloggedTimesOutAt.toISOString()
+                      : null,
+                  ]
                   : []),
               ],
             )
@@ -851,10 +851,10 @@ class NuQ<JobData = any, JobReturnValue = any> {
                 options.groupId ?? null,
                 ...(options.backlogged
                   ? [
-                      options.backloggedTimesOutAt
-                        ? options.backloggedTimesOutAt.toISOString()
-                        : null,
-                    ]
+                    options.backloggedTimesOutAt
+                      ? options.backloggedTimesOutAt.toISOString()
+                      : null,
+                  ]
                   : []),
               ],
             )
@@ -969,10 +969,10 @@ class NuQ<JobData = any, JobReturnValue = any> {
                   job.options.groupId ?? null,
                   ...(tableSuffix === "_backlog"
                     ? [
-                        job.options.backloggedTimesOutAt
-                          ? job.options.backloggedTimesOutAt.toISOString()
-                          : null,
-                      ]
+                      job.options.backloggedTimesOutAt
+                        ? job.options.backloggedTimesOutAt.toISOString()
+                        : null,
+                    ]
                     : []),
                 ],
               );
@@ -1502,6 +1502,7 @@ export type NuQGroupStatus = "active" | "completed" | "cancelled";
 
 export type NuQJobGroupInstance = {
   id: string;
+  name?: string;
   status: NuQGroupStatus;
   createdAt: Date;
   ownerId: string;
@@ -1510,7 +1511,7 @@ export type NuQJobGroupInstance = {
 };
 
 class NuQJobGroup {
-  constructor(public readonly groupName: string) {}
+  constructor(public readonly groupName: string) { }
 
   private readonly groupReturning = [
     "id",
@@ -1519,12 +1520,14 @@ class NuQJobGroup {
     "owner_id",
     "ttl",
     "expires_at",
+    "name"
   ];
 
   private rowToGroup(row: any): NuQJobGroupInstance | null {
     if (!row) return null;
     return {
       id: row.id,
+      name: row.name,
       status: row.status,
       createdAt: new Date(row.created_at),
       ownerId: row.owner_id,
@@ -1537,6 +1540,7 @@ class NuQJobGroup {
     id: string,
     ownerId: string,
     ttl?: number,
+    name?: string,
     _logger: Logger = logger,
   ): Promise<NuQJobGroupInstance> {
     return withSpan("nuq.addGroup", async span => {
@@ -1544,6 +1548,7 @@ class NuQJobGroup {
         "nuq.group_name": this.groupName,
         "nuq.group_id": id,
         "nuq.ttl": ttl ?? 86400000,
+        "nuq.crawl_name": name ?? "",
       });
 
       const start = Date.now();
@@ -1551,8 +1556,8 @@ class NuQJobGroup {
         const result = this.rowToGroup(
           (
             await nuqPool.query(
-              `INSERT INTO ${this.groupName} (id, owner_id, ttl) VALUES ($1, $2, $3) RETURNING ${this.groupReturning.join(", ")};`,
-              [id, normalizeOwnerId(ownerId), ttl ?? 86400000],
+              `INSERT INTO ${this.groupName} (id, owner_id, ttl, name) VALUES ($1, $2, $3, $4) RETURNING ${this.groupReturning.join(", ")};`,
+              [id, normalizeOwnerId(ownerId), ttl ?? 86400000, name ?? null],
             )
           ).rows[0],
         )!;

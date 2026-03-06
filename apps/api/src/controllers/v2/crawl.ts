@@ -214,6 +214,7 @@ export async function crawlController(
     id,
     sc.team_id,
     (req.acuc?.flags?.crawlTtlHours ?? 24) * 60 * 60 * 1000,
+    req.body.name
   );
 
   await saveCrawl(id, sc);

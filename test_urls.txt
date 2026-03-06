@@ -1,0 +1,4 @@
+https://example.com/some/path
+http://sub.example.com
+https://another.com/page
+https://www.test.org/?q=1

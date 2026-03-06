@@ -177,6 +177,7 @@ $$);
 
 CREATE TABLE IF NOT EXISTS nuq.group_crawl (
   id uuid NOT NULL,
+  name text,
   status nuq.group_status NOT NULL DEFAULT 'active'::nuq.group_status,
   created_at timestamptz NOT NULL DEFAULT now(),
   owner_id uuid NOT NULL,
@@ -231,3 +232,15 @@ SELECT cron.schedule('nuq_group_crawl_clean', '*/5 * * * *', $$
   )
   SELECT 1;
 $$);
+
+CREATE TABLE IF NOT EXISTS nuq.templates (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  type text NOT NULL, -- 'scrape' or 'crawl'
+  description text,
+  config jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT templates_pkey PRIMARY KEY (id)
+);
+
