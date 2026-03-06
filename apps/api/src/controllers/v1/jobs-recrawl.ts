@@ -84,7 +84,7 @@ export async function jobsRecrawlController(
 
         // 3. Create a fresh crawl with the same config
         const newId = uuidv7();
-        const newSc = {
+        const newSc: any = {
             ...storedCrawl,
             // Reset state for fresh crawl
             cancelled: undefined,
